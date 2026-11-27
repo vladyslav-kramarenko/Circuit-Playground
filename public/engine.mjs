@@ -35,7 +35,7 @@ export function canPlace(parts,p){
 }
 export function validBoard(parts){
  return Array.isArray(parts)&&parts.length<=9&&new Set(parts.map(p=>p?.id)).size===parts.length&&
- parts.every(p=>canPlace(parts,p));
+ parts.every(validPart)&&parts.every(p=>canPlace(parts,p));
 }
 export function simulate(parts){
  const parent=new Map();
