@@ -22,7 +22,7 @@ Play together creates a random 128-bit room link. Anyone with this link can edit
 ## Scope / safety
 The starting inventory is based on the supplied photograph, not a verified complete kit. The simulator uses an ideal-wire connectivity model and recognizes directly powered loads, polarity and direct shorts. It is not a numerical circuit solver; series loads, mechanical stacking tolerances, voltage drop, current and all physical safety conditions are not fully modeled. The component footprints and lesson layouts need physical verification. Switch off real power during assembly and have an adult check before energizing. Do not use this software as a guarantee of electrical safety.
 
-Original SVG artwork. Independent educational project; not affiliated with Elenco.
+Part images are cropped from the supplied family kit photograph and normalized to terminal spacing. WebP files are stored in public/parts; the original full photograph is not published. Transparent plastic may retain traces of the background, and moving-state highlights are illustrative. No manufacturer's catalog photographs are copied. Independent educational project; not affiliated with Elenco.
 
 ## Branches
 - dev: development and review

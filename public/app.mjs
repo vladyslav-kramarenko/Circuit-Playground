@@ -1,4 +1,5 @@
 import {PARTS,COLS,ROWS,LESSONS,makePart,canPlace,validBoard,simulate,contacts,point} from './engine.mjs';
+import {PHOTO_PARTS,spriteBounds} from './parts.mjs';
 const $=id=>document.getElementById(id);
 const NS='http://www.w3.org/2000/svg';
 const labels={
@@ -39,38 +40,49 @@ function place(x,y){
  if(selected){const p=parts.find(q=>q.id===selected);if(p)updatePart({...p,x,y});}
 }
 function pick(p){selected=p.id;choice=null;rotation=p.r;layer=p.l;feedback='';render()}
-function drawPart(svg,p,result,ghost=false){
- const g=el('g',{transform:'translate('+cx(p.x)+' '+cy(p.y)+') rotate('+(p.r*90)+')',opacity:ghost?.26:1},svg);
- const color=PARTS[p.type].color;
- if(!ghost){g.style.cursor='pointer';g.setAttribute('tabindex','0');g.setAttribute('role','button');g.setAttribute('aria-label',name(p.type)+' '+p.id);g.addEventListener('click',e=>{e.stopPropagation();if(choice){const pt=svg.createSVGPoint();pt.x=e.clientX;pt.y=e.clientY;const q=pt.matrixTransform(svg.getScreenCTM().inverse());place(Math.round((q.x-70)/90),Math.round((q.y-70)/90));}else pick(p)});g.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pick(p)}})}
- if(p.id===selected&&!ghost)rect(g,-23,p.type==='B3B'?-204:-25,226,p.type==='B3B'?229:50,'#f7d98b',14,'#e8a629');
- rect(g,-18,-18,216,36,color,18,'#384d63');
- if(p.type==='3'){line(g,0,0,180,0,'#dce9ff',5);txt(g,90,25,'3',{fill:'#2457b3','font-size':12})}
- if(p.type==='B3B'){
-  rect(g,-19,-199,218,180,'#9bacc0',12,'#61758c');
-  for(let i=0;i<3;i++){const y=-190+56*i;rect(g,-6,y,192,45,'#e3e9ef',7,'#8294a8');rect(g,i===1?169:-6,y,16,45,'#cf5346',4);txt(g,90,y+28,'AA',{fill:'#45586a','font-size':17})}
-  txt(g,90,-3,'B3B · 4.5 V',{'font-size':12});txt(g,0,-26,'+',{fill:'#c53d30','font-size':22});txt(g,180,-26,'−',{fill:'#233e59','font-size':22});
- }
- if(p.type==='S1'||p.type==='S2'){
-  rect(g,57,-13,66,26,'#123f39',5);
-  if(p.type==='S1'){rect(g,p.on?96:59,-11,24,22,'#f0f4f6',4);txt(g,90,32,p.on?'ON':'OFF',{fill:'#17674d','font-size':12})}
-  else{circle(g,90,0,15,p.on?'#efb34a':'#253640','#cbd4db');txt(g,90,32,'PRESS',{fill:'#17674d','font-size':12})}
-  txt(g,32,5,p.type,{'font-size':12});
+let clipSerial=0;
+function photo(g,type){
+ const {box:[x,y,width,height],clip}=PHOTO_PARTS[type];
+ const id='photo-clip-'+(++clipSerial);
+ const cp=el('clipPath',{id,clipPathUnits:'userSpaceOnUse'},g);
+ el('path',{d:clip},cp);
+ el('image',{href:'./parts/'+type+'.webp',x,y,width,height,preserveAspectRatio:'none','clip-path':'url(#'+id+')'},g);
+}
+function renderPhoto(g,p,result,thumbnail=false){
+ photo(g,p.type);
+ if(p.type==='M7'){
+  const fan=el('g',{},g);
+  if(result.active[p.id]==='motor'){
+   // Rotate only the fan about the calibrated hub, not the motor terminals.
+   const rotation=el('animateTransform',{attributeName:'transform',type:'rotate',from:'0 85 -40',to:'360 85 -40',dur:'.3s',repeatCount:'indefinite'},fan);
+   if(matchMedia('(prefers-reduced-motion: reduce)').matches)rotation.remove();
+   circle(g,85,-40,68,'#95d8ff23');
+  }
+  photo(fan,'fan');
  }
  if(p.type==='D10'){
-  const state=result.active[p.id], glow=state==='red'?'#ff5143':state==='yellow'?'#ffe34e':null;
-  if(glow){circle(g,90,0,37,glow+'35');circle(g,90,0,25,glow+'80')}
-  circle(g,90,0,14,glow||'#ad8140','#9f6d29');txt(g,30,5,'Y',{fill:'#6d4811'});txt(g,150,5,'R',{fill:'#6d4811'});txt(g,90,35,'D10',{fill:'#87571b','font-size':12});txt(g,0,-25,'+',{fill:'#b5482d'});txt(g,180,-25,'+',{fill:'#b5482d'});
+  const state=result.active[p.id],glow=state==='red'?'#ff3f30':state==='yellow'?'#ffe64a':null;
+  if(glow){circle(g,90,0,30,glow+'40');circle(g,90,0,17,glow+'90');circle(g,90,0,7,glow);}
  }
- if(p.type==='M7'){
-  const running=result.active[p.id]==='motor';circle(g,90,0,27,'#778ca1','#536b82');
-  const fan=el('g',{class:running?'fan-spinning':''},g);
-  for(const a of [0,180]){const blade=el('g',{transform:'rotate('+a+' 90 0)'},fan);el('ellipse',{cx:90,cy:-43,rx:16,ry:42,fill:running?'#78cbe5':'#c9dbe3',stroke:'#829dac','stroke-width':2},blade)}
-  circle(g,90,0,13,'#eef2f6','#8397a9');if(running)circle(g,90,0,6,'#ffdd58');
-  txt(g,35,6,'M7',{'font-size':12});txt(g,0,-26,'+',{fill:'#b5482d'});
+ if(!thumbnail&&['S1','S2'].includes(p.type)&&p.on){
+  // The reference photograph records the switch in its resting position.
+  // Show live state with an indicator, rather than faking a second photograph.
+  rect(g,61,17,58,22,'#096f4d',8,'#e6fff5');
+  txt(g,90,32,'ON',{'font-size':13});
  }
- for(const [i] of (p.type==='3'?[0,1,2]:[0,2]).map(i=>[i])){circle(g,i*90,0,13,'#d6dce3','#52667c');circle(g,i*90,0,6,'#f8fafc','#a0acb9')}
- if(!ghost)txt(g,178,27,'L'+p.l,{fill:'#51677b','font-size':11});
+}
+function drawPart(svg,p,result,ghost=false){
+ const g=el('g',{transform:'translate('+cx(p.x)+' '+cy(p.y)+') rotate('+(p.r*90)+')',opacity:ghost?.26:1},svg);
+ if(!ghost){g.style.cursor='pointer';g.setAttribute('tabindex','0');g.setAttribute('role','button');g.setAttribute('aria-label',name(p.type)+' '+p.id);g.addEventListener('click',e=>{e.stopPropagation();if(choice){const pt=svg.createSVGPoint();pt.x=e.clientX;pt.y=e.clientY;const q=pt.matrixTransform(svg.getScreenCTM().inverse());place(Math.round((q.x-70)/90),Math.round((q.y-70)/90));}else pick(p)});g.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pick(p)}})}
+ const [x,y,w,h]=spriteBounds(p.type);
+ if(p.id===selected&&!ghost)rect(g,x-4,y-4,w+8,h+8,'#ffdb7738',12,'#e8a629');
+ renderPhoto(g,p,result);
+ if(!ghost)txt(g,180,43,'L'+p.l,{fill:'#51677b','font-size':11});
+}
+function photoThumbnail(type){
+ const svg=el('svg',{viewBox:spriteBounds(type).join(' '),class:'part-photo','aria-hidden':'true'});
+ renderPhoto(svg,{type,id:'thumbnail',on:false},{active:{}},true);
+ return svg;
 }
 function renderBoard(){
  const svg=$('board');svg.replaceChildren();
@@ -94,7 +106,7 @@ function renderPalette(){
   const left=meta.count-parts.filter(p=>p.type===type).length;
   const b=button('',()=>{choice=type;selected=null;rotation=0;layer=1;feedback='';render()},'part-choice'+(choice===type?' selected':''));
   b.disabled=left===0||!isEditable();
-  const icon=document.createElement('span');icon.className='part-symbol';icon.style.background=meta.color;icon.textContent=type;
+  const icon=photoThumbnail(type);
   const label=document.createElement('span');label.className='part-name';label.textContent=name(type);
   const count=document.createElement('span');count.className='count';count.textContent=left+'/'+meta.count;
   b.append(icon,label,count);box.append(b);
